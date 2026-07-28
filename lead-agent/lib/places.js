@@ -90,6 +90,59 @@ async function fetchPage(apiKey, body) {
   return data;
 }
 
+// Google returns at most 60 businesses (3 pages) per text query. To reach a
+// daily lead goal like 100, huntLeads sweeps every niche × area combination
+// the user provides and stops as soon as enough NEW hot leads (no website or
+// social-only, not already saved) have been found — so it never spends more
+// API requests than the goal requires.
+export async function huntLeads({ apiKey, niches, locations, target = 100, savedIds = new Set() }) {
+  const MAX_COMBOS = 15;
+  const combos = [];
+  for (const niche of niches) {
+    for (const location of locations) {
+      combos.push({ niche, location });
+      if (combos.length >= MAX_COMBOS) break;
+    }
+    if (combos.length >= MAX_COMBOS) break;
+  }
+
+  const seen = new Set();
+  const all = [];
+  const queries = [];
+  let newHot = 0;
+
+  for (const { niche, location } of combos) {
+    if (newHot >= target) break;
+    const { results } = await searchBusinesses({ apiKey, niche, location, maxPages: 3 });
+    queries.push(`${niche} in ${location}`);
+    for (const item of results) {
+      if (seen.has(item.placeId)) continue;
+      seen.add(item.placeId);
+      const enriched = { ...item, niche, location, alreadySaved: savedIds.has(item.placeId) };
+      all.push(enriched);
+      if (!enriched.alreadySaved && enriched.websiteStatus !== 'website') newHot++;
+    }
+  }
+
+  const summary = {
+    searched: all.length,
+    noWebsite: all.filter((r) => r.websiteStatus === 'none').length,
+    socialOnly: all.filter((r) => r.websiteStatus === 'social').length,
+    hasWebsite: all.filter((r) => r.websiteStatus === 'website').length,
+    newHot,
+    target,
+    areasScanned: queries.length,
+    areasGiven: combos.length
+  };
+
+  const order = { none: 0, social: 1, website: 2 };
+  all.sort(
+    (a, b) => order[a.websiteStatus] - order[b.websiteStatus] || b.reviews - a.reviews
+  );
+
+  return { queries, summary, results: all };
+}
+
 export async function searchBusinesses({ apiKey, niche, location, maxPages = 3 }) {
   if (!apiKey) {
     const err = new Error('Add your Google Maps API key in Settings before searching.');

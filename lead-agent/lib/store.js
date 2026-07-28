@@ -12,7 +12,8 @@ const DEFAULT_CONFIG = {
   googleApiKey: '',
   anthropicApiKey: '',
   monthlyTarget: 30000,
-  dailyCallGoal: 30,
+  dailyCallGoal: 100,
+  dailyLeadGoal: 100,
   ownerName: '',
   baseLocation: ''
 };

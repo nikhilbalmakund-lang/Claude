@@ -231,3 +231,58 @@ a.ext:hover { text-decoration: underline; }
 .empty-state { color: var(--text-muted); padding: 30px 10px; text-align: center; }
 .mt { margin-top: 14px; }
 .checkbox-cell { width: 30px; }
+
+/* ---------- phone layout (bottom tab bar) ---------- */
+@media (max-width: 760px) {
+  body { font-size: 15px; }
+  .app { flex-direction: column; }
+  .sidebar {
+    position: fixed;
+    left: 0; right: 0; bottom: 0; top: auto;
+    width: 100%; height: auto;
+    flex-direction: row;
+    border-right: none;
+    border-top: 1px solid var(--border);
+    z-index: 40;
+    padding-bottom: env(safe-area-inset-bottom, 0);
+  }
+  .brand, .sidebar-foot { display: none; }
+  .nav {
+    flex-direction: row;
+    width: 100%;
+    justify-content: space-around;
+    padding: 6px 4px;
+    gap: 0;
+  }
+  .nav a {
+    flex-direction: column;
+    gap: 3px;
+    padding: 6px 8px;
+    font-size: 10px;
+    flex: 1;
+    text-align: center;
+    min-width: 0;
+  }
+  .nav-ico { width: auto; font-size: 17px; }
+  .nav-badge { display: none; }
+  .main { padding: 18px 14px 92px; max-width: 100%; }
+  .page-head h1 { font-size: 19px; }
+  .grid-tiles { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .tile .tile-value { font-size: 23px; }
+  .form-row { flex-direction: column; align-items: stretch; }
+  .form-row .field { max-width: none !important; }
+  .btn { padding: 12px 16px; justify-content: center; }
+  .btn.small { padding: 7px 10px; }
+  input, select, textarea { padding: 11px 12px; }
+  .msg { max-width: 90%; }
+  .chat-card { height: calc(100dvh - 250px); min-height: 340px; }
+  .chat-input { flex-wrap: wrap; }
+  .chat-input textarea { min-width: 100%; }
+  .chat-input .btn { flex: 1; }
+  .summary-strip { gap: 12px; }
+  .settings-grid { grid-template-columns: 1fr; }
+  .toast { bottom: 86px; width: calc(100% - 32px); text-align: center; }
+}
+@media (max-width: 440px) {
+  .grid-tiles { grid-template-columns: 1fr; }
+}

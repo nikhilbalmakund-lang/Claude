@@ -10,6 +10,7 @@ export function businessStats(db, config) {
   const thisMonth = monthKey();
   const callsToday = db.calls.filter((c) => dayKey(new Date(c.at)) === today);
   const callsThisMonth = db.calls.filter((c) => monthKey(new Date(c.at)) === thisMonth);
+  const leadsToday = db.leads.filter((l) => l.createdAt && dayKey(new Date(l.createdAt)) === today);
 
   const byStatus = {};
   for (const lead of db.leads) {
@@ -29,6 +30,8 @@ export function businessStats(db, config) {
     callsToday: callsToday.length,
     dailyCallGoal: config.dailyCallGoal,
     callsThisMonth: callsThisMonth.length,
+    leadsToday: leadsToday.length,
+    dailyLeadGoal: config.dailyLeadGoal,
     totalLeads: db.leads.length,
     byStatus,
     pipeline,
@@ -61,6 +64,7 @@ Your responsibilities:
 
 Live business data (from the app, right now):
 - Today's calls: ${s.callsToday} of a ${s.dailyCallGoal}-call daily goal. Calls this month: ${s.callsThisMonth}.
+- Leads found today: ${s.leadsToday} of a ${s.dailyLeadGoal}-lead daily goal.
 - Leads: ${s.totalLeads} total (${statusLine}).
 - Pipeline value (interested + meeting booked): ${rand(s.pipeline)}.
 - Revenue this month: ${rand(s.revenueThisMonth)} of the ${rand(s.monthlyTarget)} target (${s.dealsWonThisMonth} deals won).

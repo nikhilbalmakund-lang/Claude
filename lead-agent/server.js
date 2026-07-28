@@ -1,15 +1,18 @@
 import http from 'node:http';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadDb, saveDb, loadConfig, saveConfig, makeId, dayKey, monthKey } from './lib/store.js';
-import { searchBusinesses } from './lib/places.js';
+import { huntLeads } from './lib/places.js';
 import { askPartner, buildSystemPrompt, businessStats } from './lib/chat.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const PORT = Number(process.env.PORT) || 3000;
-const HOST = process.env.HOST || '127.0.0.1';
+// Bind to all interfaces so the app is reachable from your phone on the
+// same Wi-Fi. Set HOST=127.0.0.1 to restrict it to this computer only.
+const HOST = process.env.HOST || '0.0.0.0';
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -60,6 +63,7 @@ function publicConfig(cfg) {
     hasAnthropicKey: Boolean(cfg.anthropicApiKey),
     monthlyTarget: cfg.monthlyTarget,
     dailyCallGoal: cfg.dailyCallGoal,
+    dailyLeadGoal: cfg.dailyLeadGoal,
     ownerName: cfg.ownerName,
     baseLocation: cfg.baseLocation
   };
@@ -112,6 +116,9 @@ const routes = {
     if (body.dailyCallGoal != null) {
       cfg.dailyCallGoal = Math.max(1, Math.round(Number(body.dailyCallGoal) || 1));
     }
+    if (body.dailyLeadGoal != null) {
+      cfg.dailyLeadGoal = Math.max(1, Math.round(Number(body.dailyLeadGoal) || 1));
+    }
     if (typeof body.ownerName === 'string') cfg.ownerName = body.ownerName.trim();
     if (typeof body.baseLocation === 'string') cfg.baseLocation = body.baseLocation.trim();
     saveConfig(cfg);
@@ -119,29 +126,30 @@ const routes = {
   },
 
   'POST /api/search': async (body) => {
-    const niche = String(body.niche || '').trim();
-    const location = String(body.location || '').trim();
-    if (!niche || !location) {
-      throw Object.assign(new Error('Enter both a niche and a location.'), { httpStatus: 400 });
+    const splitList = (v) =>
+      String(v || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .slice(0, 15);
+    const niches = splitList(body.niche);
+    const locations = splitList(body.location);
+    if (!niches.length || !locations.length) {
+      throw Object.assign(new Error('Enter both a niche and at least one area.'), {
+        httpStatus: 400
+      });
     }
     const cfg = loadConfig();
     const db = loadDb();
-    const existing = new Set(db.leads.map((l) => l.placeId));
     const started = Date.now();
-    const { query, summary, results } = await searchBusinesses({
+    const { queries, summary, results } = await huntLeads({
       apiKey: cfg.googleApiKey,
-      niche,
-      location,
-      maxPages: Math.min(3, Math.max(1, Number(body.maxPages) || 3))
+      niches,
+      locations,
+      target: Math.min(500, Math.max(1, Number(body.target) || cfg.dailyLeadGoal || 100)),
+      savedIds: new Set(db.leads.map((l) => l.placeId))
     });
-    return {
-      query,
-      niche,
-      location,
-      summary,
-      tookMs: Date.now() - started,
-      results: results.map((r) => ({ ...r, alreadySaved: existing.has(r.placeId) }))
-    };
+    return { queries, summary, tookMs: Date.now() - started, results };
   },
 
   'POST /api/leads': async (body) => {
@@ -323,7 +331,23 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+function lanAddresses() {
+  const out = [];
+  for (const list of Object.values(os.networkInterfaces())) {
+    for (const net of list || []) {
+      if (net.family === 'IPv4' && !net.internal) out.push(net.address);
+    }
+  }
+  return out;
+}
+
 server.listen(PORT, HOST, () => {
   console.log(`\n  SiteScout — your AI lead-generation partner`);
-  console.log(`  Open http://localhost:${PORT} in your browser\n`);
+  console.log(`  On this computer:  http://localhost:${PORT}`);
+  if (HOST !== '127.0.0.1') {
+    for (const ip of lanAddresses()) {
+      console.log(`  On your phone:     http://${ip}:${PORT}  (same Wi-Fi)`);
+    }
+  }
+  console.log('');
 });

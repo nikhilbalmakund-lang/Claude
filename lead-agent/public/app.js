@@ -122,9 +122,10 @@ function dashboard() {
         <div class="tile-sub">${s.callsToday >= s.dailyCallGoal ? '<span class="up">Daily goal hit ✓</span>' : `${s.dailyCallGoal - s.callsToday} more to hit today's goal`}</div>
       </div>
       <div class="card tile">
-        <div class="tile-label">Leads to contact</div>
-        <div class="tile-value">${newLeads}</div>
-        <div class="tile-sub">${followUps} follow-up${followUps === 1 ? '' : 's'} in play</div>
+        <div class="tile-label">Leads found today</div>
+        <div class="tile-value">${s.leadsToday}<span style="font-size:15px;color:var(--text-muted)"> / ${s.dailyLeadGoal}</span></div>
+        <div class="progress"><i style="width:${Math.min(100, (s.leadsToday / s.dailyLeadGoal) * 100)}%"></i></div>
+        <div class="tile-sub">${newLeads} to contact · ${followUps} follow-up${followUps === 1 ? '' : 's'} in play</div>
       </div>
       <div class="card tile">
         <div class="tile-label">Pipeline value</div>
@@ -158,8 +159,8 @@ function renderNextActions(el) {
   const s = state.stats;
   if (!state.config.hasGoogleKey) {
     items.push(`<a class="ext" href="#/settings">Add your Google Maps key</a> so I can start finding leads.`);
-  } else if (state.leads.filter((l) => l.status === 'new').length < 10) {
-    items.push(`Lead list is running low — <a class="ext" href="#/find">run a fresh search</a>.`);
+  } else if (s.leadsToday < s.dailyLeadGoal) {
+    items.push(`Find <strong>${s.dailyLeadGoal - s.leadsToday}</strong> more leads to hit today's ${s.dailyLeadGoal}-lead goal — <a class="ext" href="#/find">run a scan</a>.`);
   }
   if (s.callsToday < s.dailyCallGoal) {
     items.push(`Make <strong>${s.dailyCallGoal - s.callsToday}</strong> more calls to hit today's goal.`);
@@ -245,20 +246,26 @@ function drawCallsChart(container, rows, goal) {
 /* ---------------- find leads ---------------- */
 
 function find() {
+  const goal = state.config.dailyLeadGoal;
   main.innerHTML = `
     <div class="page-head">
       <h1>Find leads</h1>
-      <p>Scans Google Maps for businesses in any niche, then flags the ones with no website — your hottest prospects.</p>
+      <p>Scans Google Maps for any niche and flags businesses with no website. It keeps scanning area by area until it hits your ${goal}-lead goal.</p>
     </div>
     <div class="card">
-      <form id="search-form" class="form-row">
-        <label class="field"><span>Niche</span>
-          <input type="text" id="niche" placeholder="e.g. plumbers, salons, panel beaters" required />
+      <form id="search-form">
+        <div class="form-row">
+          <label class="field"><span>Niche(s) — separate several with commas</span>
+            <input type="text" id="niche" placeholder="e.g. plumbers, electricians, salons" required />
+          </label>
+          <label class="field" style="max-width:140px"><span>Lead goal</span>
+            <input type="number" id="target" min="1" max="500" value="${goal}" />
+          </label>
+        </div>
+        <label class="field"><span>Areas — add suburbs/towns separated by commas (Google returns max 60 businesses per area, so more areas = more leads)</span>
+          <input type="text" id="location" placeholder="e.g. Durban North, Umhlanga, Pinetown, Westville, Ballito" value="${esc(state.config.baseLocation || '')}" required />
         </label>
-        <label class="field"><span>Location</span>
-          <input type="text" id="location" placeholder="e.g. Durban, Umhlanga, Pretoria East" value="${esc(state.config.baseLocation || '')}" required />
-        </label>
-        <button class="btn" id="search-btn" type="submit">Scan Google Maps</button>
+        <button class="btn" id="search-btn" type="submit">Hunt for ${goal} leads</button>
       </form>
       ${!state.config.hasGoogleKey ? `<p class="hint">⚠ No Google Maps API key yet — add one in <a class="ext" href="#/settings">Settings</a> first.</p>` : ''}
     </div>
@@ -270,12 +277,16 @@ function find() {
     searching = true;
     const btn = $('#search-btn');
     btn.disabled = true;
-    btn.textContent = 'Scanning…';
-    $('#results').innerHTML = `<div class="empty-state">Scanning Google Maps for “${esc($('#niche').value)} in ${esc($('#location').value)}”…</div>`;
+    btn.textContent = 'Hunting…';
+    $('#results').innerHTML = `<div class="empty-state">Sweeping Google Maps for “${esc($('#niche').value)}” across your areas… this can take a few seconds per area.</div>`;
     try {
       lastSearch = await api('/api/search', {
         method: 'POST',
-        body: { niche: $('#niche').value.trim(), location: $('#location').value.trim() }
+        body: {
+          niche: $('#niche').value.trim(),
+          location: $('#location').value.trim(),
+          target: Number($('#target').value) || goal
+        }
       });
       renderResults();
     } catch (err) {
@@ -284,7 +295,7 @@ function find() {
     } finally {
       searching = false;
       btn.disabled = false;
-      btn.textContent = 'Scan Google Maps';
+      btn.textContent = `Hunt for ${goal} leads`;
     }
   });
 
@@ -294,15 +305,21 @@ function find() {
 function renderResults() {
   const r = lastSearch;
   const hot = r.results.filter((x) => x.websiteStatus !== 'website');
+  const hitGoal = r.summary.newHot >= r.summary.target;
+  const moreAreasHint =
+    !hitGoal && r.summary.areasScanned >= r.summary.areasGiven
+      ? `<p class="hint">Goal not reached with these areas — add more suburbs/towns (or another niche) and hunt again. Google caps each area at 60 businesses.</p>`
+      : '';
   $('#results').innerHTML = `
     <div class="card mt">
-      <h2>Results for “${esc(r.query)}” <span class="h2-sub">${(r.tookMs / 1000).toFixed(1)}s</span></h2>
+      <h2>${hitGoal ? '🎯 Goal hit: ' : ''}${r.summary.newHot} new hot leads <span class="h2-sub">target ${r.summary.target} · ${r.summary.areasScanned} scan${r.summary.areasScanned === 1 ? '' : 's'} · ${(r.tookMs / 1000).toFixed(1)}s</span></h2>
       <div class="summary-strip">
         <span><b>${r.summary.searched}</b> businesses scanned</span>
         <span><b style="color:var(--status-good)">${r.summary.noWebsite}</b> with no website</span>
         <span><b style="color:var(--status-warning)">${r.summary.socialOnly}</b> social media only</span>
         <span><b>${r.summary.hasWebsite}</b> already have websites</span>
       </div>
+      ${moreAreasHint}
       <div style="display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap">
         <button class="btn" id="save-hot">Save all ${hot.length} hot leads</button>
         <button class="btn ghost" id="save-selected">Save selected</button>
@@ -338,8 +355,8 @@ function renderResults() {
 
   const save = async (items) => {
     if (!items.length) return toast('Nothing selected to save.', true);
-    const payload = items.map((x) => ({ ...x, niche: r.niche, location: r.location }));
-    const { added } = await api('/api/leads', { method: 'POST', body: { leads: payload } });
+    // each result already carries the niche + area it was found under
+    const { added } = await api('/api/leads', { method: 'POST', body: { leads: items } });
     r.results.forEach((x) => {
       if (items.some((i) => i.placeId === x.placeId)) x.alreadySaved = true;
     });
@@ -637,6 +654,9 @@ function settings() {
           <label class="field"><span>Daily call goal</span>
             <input type="number" id="set-goal" min="1" value="${c.dailyCallGoal}" />
           </label>
+          <label class="field"><span>Daily lead goal</span>
+            <input type="number" id="set-lead-goal" min="1" value="${c.dailyLeadGoal}" />
+          </label>
         </div>
         <div class="form-row">
           <label class="field"><span>Your name (the AI uses it)</span>
@@ -663,7 +683,7 @@ function settings() {
           <li>Create an API key under <strong>API keys</strong> and add a small credit balance.</li>
           <li>Paste the <code>sk-ant-…</code> key here.</li>
         </ol>
-        <p class="hint">Each search scans up to 60 businesses in 1–3 requests, so a normal day of prospecting costs cents, not rands.</p>
+        <p class="hint">Each area scanned costs 1–3 requests (up to 60 businesses), and a hunt stops as soon as your lead goal is reached — a normal day of prospecting costs cents, not rands.</p>
       </div>
     </div>`;
 
@@ -672,6 +692,7 @@ function settings() {
       const body = {
         monthlyTarget: Number($('#set-target').value),
         dailyCallGoal: Number($('#set-goal').value),
+        dailyLeadGoal: Number($('#set-lead-goal').value),
         ownerName: $('#set-name').value,
         baseLocation: $('#set-area').value
       };
