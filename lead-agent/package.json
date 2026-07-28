@@ -1,0 +1,16 @@
+{
+  "name": "sitescout-lead-agent",
+  "version": "1.0.0",
+  "description": "AI lead-generation agent for a website design business: finds businesses with no website, tracks daily calls, and coaches you toward your monthly revenue target.",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.39.0"
+  }
+}

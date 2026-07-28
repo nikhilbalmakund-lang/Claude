@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SiteScout — AI Lead Generation Partner</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛰️</text></svg>" />
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="brand-mark">🛰️</span>
+        <div>
+          <div class="brand-name">SiteScout</div>
+          <div class="brand-sub">AI business partner</div>
+        </div>
+      </div>
+      <nav class="nav" id="nav">
+        <a href="#/dashboard" data-view="dashboard"><span class="nav-ico">◧</span> Dashboard</a>
+        <a href="#/find" data-view="find"><span class="nav-ico">⌖</span> Find leads</a>
+        <a href="#/leads" data-view="leads"><span class="nav-ico">☰</span> My leads <span class="nav-badge" id="leads-badge"></span></a>
+        <a href="#/calls" data-view="calls"><span class="nav-ico">✆</span> Calls</a>
+        <a href="#/partner" data-view="partner"><span class="nav-ico">✦</span> AI partner</a>
+        <a href="#/settings" data-view="settings"><span class="nav-ico">⚙</span> Settings</a>
+      </nav>
+      <div class="sidebar-foot">
+        <div class="goal-chip" id="goal-chip"></div>
+      </div>
+    </aside>
+    <main class="main" id="main">
+      <div class="loading">Loading…</div>
+    </main>
+  </div>
+  <div class="toast" id="toast" hidden></div>
+  <div class="chart-tip" id="chart-tip" hidden></div>
+  <script src="/app.js"></script>
+</body>
+</html>
